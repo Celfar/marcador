@@ -180,7 +180,7 @@ export const EN = Object.freeze({
     todaviaNada: 'No changes yet. ',
     alTerminar: 'When you are done, tell your agent you are finished.',
     anteriores: (n) => (n === 1 ? '1 earlier change not shown.' : `${n} earlier changes not shown.`),
-    dibujando: 'Draw on the page. Each drawing is added to the change list.',
+    dibujando: 'Draw on the page. After an arrow, a box or a note you are back to marking. The pencil stays on.',
     usando: 'Marking is paused so the page works normally (sign in, navigate). Press Mark when you are ready.',
     viendoAntes: 'This is the original page. Press "Show changes" to keep marking.',
     ancho: 'Drag to change width',

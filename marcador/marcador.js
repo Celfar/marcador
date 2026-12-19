@@ -225,7 +225,7 @@ function registrar(entrada, { deshacer, rehacer }) {
 function deshacerUltimo() {
   if (estado.comoEstaba) return
   if (estado.pendiente) {
-    cancelarPendiente()
+    cerrarPendiente(false)
     return
   }
   const cambio = registro.deshacer()
@@ -542,6 +542,21 @@ function cancelarPendiente() {
   estado.pendiente = null
   quitarDelAire(d)
   actualizarPanel()
+}
+
+/** Flecha, caja y nota dibujan una vez. El lapiz no: se hacen varios trazos seguidos. */
+const dibujaUnaVez = (d) => d.forma !== 'lapiz'
+
+/**
+ * Cierra el dibujo que esperaba su nota (anotado o descartado) y, si era de los que dibujan una
+ * vez, vuelve a marcar. Sin esto el marcador seguia dibujando y cada arrastre dejaba otra flecha.
+ */
+function cerrarPendiente(anotar) {
+  const d = estado.pendiente
+  if (!d) return
+  if (anotar) confirmarPendiente()
+  else cancelarPendiente()
+  if (dibujaUnaVez(d)) apagarDibujo()
 }
 
 function empezarDibujo(e) {
@@ -962,7 +977,7 @@ function meta() {
 }
 
 function exportar() {
-  confirmarPendiente()
+  cerrarPendiente(true)
   const m = meta()
   return { json: registro.aJson(m), md: registro.aMarkdown(m), cambios: registro.lista().length, sitio, pagina: paginaOriginal }
 }
@@ -1212,17 +1227,17 @@ function montarDibujoPanel() {
   ui.dibujoNota.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
       e.preventDefault()
-      confirmarPendiente()
+      cerrarPendiente(true)
     } else if (e.key === 'Escape') {
       e.preventDefault()
-      cancelarPendiente()
+      cerrarPendiente(false)
     }
   })
   ui.dibujoNotaEtiqueta = crear('span')
   const campoNota = crear('label', 'mk-campo')
   campoNota.append(ui.dibujoNotaEtiqueta, ui.dibujoNota)
   const fila = crear('div', 'mk-controles')
-  fila.append(boton(T.listo, confirmarPendiente, T.listoTitulo), boton(T.descartar, cancelarPendiente, T.descartarTitulo))
+  fila.append(boton(T.listo, () => cerrarPendiente(true), T.listoTitulo), boton(T.descartar, () => cerrarPendiente(false), T.descartarTitulo))
   ui.dibujoPendiente = crear('div', 'mk-pendiente')
   ui.dibujoPendiente.append(campoNota, fila)
   caja.append(herramientas, ui.dibujoAyuda, ui.dibujoPendiente)
@@ -1628,7 +1643,7 @@ function actualizarEnviados() {
 /** Le pasa lo marcado al agente y empieza la lista de nuevo. Lo marcado queda a la vista en la pagina. */
 async function mandarAlAgente() {
   if (estado.comoEstaba) return
-  confirmarPendiente()
+  cerrarPendiente(true)
   const cuantos = registro.lista().length
   // Sin nada para mandar se dice al lado del boton, sin pisar el aviso de lo que se mando recien.
   if (cuantos === 0) return decirCerca(T.nadaParaMandar)
@@ -1660,7 +1675,7 @@ async function mandarAlAgente() {
 
 /** Copia la lista con su encabezado, para pegarla en el chat del agente. */
 async function copiarParaElAgente() {
-  confirmarPendiente()
+  cerrarPendiente(true)
   if (registro.vacio()) return decirCerca(T.nadaParaMandar)
   try {
     await ventana.navigator.clipboard.writeText(conEncabezado(registro.aMarkdown(meta()), idioma))
@@ -1680,6 +1695,9 @@ function montarEventos() {
     (e) => {
       if (e.isTrusted && !esDelMarcador(e.target)) cerrarMenu()
       if (!e.isTrusted || e.button !== 0 || esDelMarcador(e.target) || !marcando() || estado.comoEstaba) return
+      // Con una flecha, una caja o una nota esperando su nota, tocar la pagina la deja anotada y
+      // se vuelve a marcar: ese clic ya elige, no empieza otro dibujo.
+      if (estado.pendiente && dibujaUnaVez(estado.pendiente)) cerrarPendiente(true)
       if (estado.herramienta) {
         e.preventDefault()
         empezarDibujo(e)
@@ -1805,7 +1823,7 @@ function montarEventos() {
     // Marcando, la pagina no las recibe.
     if (!esDelMarcador(e.target)) e.stopPropagation()
     if (e.key === 'Escape') {
-      if (estado.pendiente) cancelarPendiente()
+      if (estado.pendiente) cerrarPendiente(false)
       else if (estado.herramienta) apagarDibujo()
       else seleccionar(null)
     } else if (e.key === 'ArrowUp' && estado.seleccionado) {

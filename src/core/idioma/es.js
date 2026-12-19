@@ -207,7 +207,7 @@ export const ES = Object.freeze({
     todaviaNada: 'Todavia no hay cambios. ',
     alTerminar: 'Cuando termines, escribi "listo" en el chat de Claude.',
     anteriores: (n) => (n === 1 ? 'Hay 1 cambio anterior que no se muestra.' : `Hay ${n} cambios anteriores que no se muestran.`),
-    dibujando: 'Dibuja encima de la pagina. Cada dibujo queda en la lista de cambios.',
+    dibujando: 'Dibuja encima de la pagina. Despues de una flecha, una caja o una nota volves a marcar. El lapiz sigue.',
     usando: 'El marcador esta en pausa para que la pagina ande como siempre (entrar, ir a otra seccion). Cuando quieras marcar, toca "Marcar".',
     viendoAntes: 'Estas viendo la pagina como estaba. Volve a "Como quedo" para seguir marcando.',
     ancho: 'Arrastra para cambiar el ancho',

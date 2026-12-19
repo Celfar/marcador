@@ -133,25 +133,58 @@ test('modo navegador: marca la pagina real, la pagina no ve al marcador y una re
 
   // regresion (prueba con Claude Code, 2026-12-18): una flecha arrastrada dentro de un mismo elemento
   // dice de que parte a que parte va, no "del titulo al titulo".
-  await apretar('#mk-barra', 'Draw')
-  assert.equal(await evaluar(`${DE_LA_INTERFAZ('#mk-barra .mk-estado')}.textContent`), 'Drawing')
-  const cabeza = await evaluar(CENTRO('h1'))
-  await sesion.pedir('Input.dispatchMouseEvent', { type: 'mouseMoved', x: cabeza.x, y: cabeza.y })
-  await sesion.pedir('Input.dispatchMouseEvent', { type: 'mousePressed', x: cabeza.x, y: cabeza.y, button: 'left', clickCount: 1 })
-  for (const paso of [100, 250, 400, 540]) {
+  const estadoDeLaBarra = () => evaluar(`${DE_LA_INTERFAZ('#mk-barra .mk-estado')}.textContent`)
+  /** Arrastra con el mouse de verdad, de a pasos: los movimientos muy seguidos se juntan. */
+  const arrastrar = async (x, y, largo) => {
+    await sesion.pedir('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y })
+    await sesion.pedir('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 })
+    for (const paso of [0.2, 0.45, 0.75, 1]) {
+      await pausa(50)
+      await sesion.pedir('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x + largo * paso, y, button: 'left', buttons: 1 })
+    }
     await pausa(50)
-    await sesion.pedir('Input.dispatchMouseEvent', { type: 'mouseMoved', x: cabeza.x + paso, y: cabeza.y, button: 'left', buttons: 1 })
+    await sesion.pedir('Input.dispatchMouseEvent', { type: 'mouseReleased', x: x + largo, y, button: 'left', clickCount: 1 })
+    await pausa(200)
   }
-  await pausa(50)
-  await sesion.pedir('Input.dispatchMouseEvent', { type: 'mouseReleased', x: cabeza.x + 540, y: cabeza.y, button: 'left', clickCount: 1 })
-  await pausa(200)
+  await apretar('#mk-barra', 'Draw')
+  assert.equal(await estadoDeLaBarra(), 'Drawing')
+  const cabeza = await evaluar(CENTRO('h1'))
+  await arrastrar(cabeza.x, cabeza.y, 540)
   await apretar('#mk-panel', 'Done')
   await hasta('la flecha en el cuaderno', () => cuaderno.leer().sinMandar.cambios === 1)
   assert.match(cuaderno.leer().sinMandar.md, /1\. Arrow inside the "Sample shop" heading, from left to center\./)
+  // regresion (misma prueba): la flecha dibuja una vez y se vuelve a marcar. Antes el marcador seguia
+  // dibujando y cada arrastre siguiente dejaba otra flecha en la lista sin que nadie la pidiera.
+  assert.equal(await estadoDeLaBarra(), 'Marking')
   await apretar('#mk-barra', 'Undo')
   await hasta('la lista vacia despues de deshacer la flecha', () => cuaderno.leer().sinMandar.cambios === 0)
+
+  // Con la flecha esperando su nota, un clic en la pagina la deja anotada y ya es un clic de marcar:
+  // elige lo que toca en vez de empezar otra flecha.
   await apretar('#mk-barra', 'Draw')
-  assert.equal(await evaluar(`${DE_LA_INTERFAZ('#mk-barra .mk-estado')}.textContent`), 'Marking')
+  await arrastrar(cabeza.x, cabeza.y, 540)
+  assert.equal(await estadoDeLaBarra(), 'Drawing')
+  const texto = await evaluar(CENTRO('p'))
+  await clic(sesion, texto.x, texto.y)
+  await hasta('la flecha anotada con el clic', () => cuaderno.leer().sinMandar.cambios === 1)
+  assert.equal(await estadoDeLaBarra(), 'Marking')
+  assert.equal(await evaluar('Document.prototype.querySelector.call(document, ".mk-sel")?.tagName'), 'P')
+  await arrastrar(cabeza.x, cabeza.y, 300)
+  assert.equal(cuaderno.leer().sinMandar.cambios, 1, 'un arrastre despues de la flecha no dibuja otra')
+  await apretar('#mk-barra', 'Undo')
+  await hasta('la lista vacia despues de deshacer la segunda flecha', () => cuaderno.leer().sinMandar.cambios === 0)
+
+  // El lapiz es la excepcion: se hacen varios trazos seguidos, asi que sigue hasta que se lo apaga.
+  await apretar('#mk-barra', 'Draw')
+  await apretar('#mk-panel', 'Pencil')
+  await arrastrar(cabeza.x, cabeza.y, 200)
+  await apretar('#mk-panel', 'Done')
+  await hasta('el trazo en el cuaderno', () => cuaderno.leer().sinMandar.cambios === 1)
+  assert.equal(await estadoDeLaBarra(), 'Drawing')
+  await apretar('#mk-barra', 'Draw')
+  assert.equal(await estadoDeLaBarra(), 'Marking')
+  await apretar('#mk-barra', 'Undo')
+  await hasta('la lista vacia despues de deshacer el trazo', () => cuaderno.leer().sinMandar.cambios === 0)
 
   // Marcar con el mouse: elegir el titulo y esconderlo.
   const titulo = await evaluar(CENTRO('h1'))
